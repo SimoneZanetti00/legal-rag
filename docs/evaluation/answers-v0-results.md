@@ -718,9 +718,22 @@ as a rule and says something else. Outcomes and citation recall do not show the 
 - a11 (four runs): the processor informs the controller without undue delay;
 - a16 (`2026-11-26-repair-v2`): the right to erasure, leaving only the controller's duty.
 
-**The 25% was chosen after looking at the saved pairs,** not set in advance: true repetitions reach
-24%, and the first pair whose drop would lose content is at 33%. Of 28 distinct pairs, the rule
-drops 12. It is cautious and leaves some repetitions, such as a08 C10.2 and a25 C3.1.
+**Owner's decision (2026-12-01): the third condition is accepted,** as an addition to the rule the
+owner had asked for.
+
+**The 25% threshold was chosen after inspecting the saved pairs, not set in advance.** On those
+pairs:
+- the 12 that the rule drops reach 22%, out of 28 distinct pairs;
+- true repetitions go higher, so the rule leaves some: a08 C10.2 (27%), a25 C3.1 (45%), and a10 C2
+  (23%, kept because of its "non");
+- the share alone does not separate repetitions from other statements. In a02
+  (`2026-11-26-repair-v2`), dropping C1 into C2.2 would lose «divulgazione non autorizzata» and
+  «accesso» at 24%, under the threshold. The negation condition stops it, and the source
+  statement would be preferred anyway. The next such pair is a12 at 29%, also stopped by that
+  condition; the first that only the threshold stops is a08 C6.2, at 33%.
+
+Correction: when the owner decided, the figures given were 24% for the highest true repetition and
+33% for the first drop that loses content. They are replaced by the ones above.
 
 **Re-scoring every saved run,** under the current rules without and with this one:
 

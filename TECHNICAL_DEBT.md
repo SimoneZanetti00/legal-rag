@@ -115,6 +115,7 @@ the phase reports and are not asserted by the test suite.
 | TD-071 | A refused widening drops the rewrite, with no fallback to a narrower one | Answer quality | Observed | Low | Open |
 | TD-072 | A direct answer is withheld if any one of its basis claims fails | Answer quality | Observed | Medium | Open |
 | TD-073 | Code Art. 140-bis is cited without its rule that the remedies are alternative | Answer quality | Observed | Medium | Open |
+| TD-074 | Generation states a rule twice, as a source statement and as an inference | Answer quality | Observed | Low | Open |
 
 ## Ingestion and chunking (Phase 2)
 
@@ -648,6 +649,17 @@ the phase reports and are not asserted by the test suite.
   - It leaves out the rest of the same article («Forme alternative di tutela»). Under paragraph 2, a complaint cannot be lodged if the court has already been seised for the same matter between the same parties. Under paragraph 3, lodging the complaint bars a further court action between the same parties on the same matter, save for Art. 10(4) of d.lgs. 150/2011.
 - **Impact:** for a person asking what to do to be protected, this is the decisive point: choosing one remedy can close the other. Every statement in the answer is correct, and the checks see nothing wrong, because none of them looks for a rule of a cited article that the answer leaves out.
 - **Follow-up:** not fixed now (owner's decision, 2026-12-01). Whether paragraphs 2 and 3 reached the model as evidence has not been investigated. Consider a benchmark question whose core rows are Art. 140-bis(2) and (3).
+
+### TD-074 · Generation states a rule twice, as a source statement and as an inference
+- **Kind:** Observed · **Priority:** Low · **Status:** Open
+- **Root cause:** generation writes a source statement and an inference on the same words. The support check confirms the first and rates the second partially supported; the repair pass restates the second, often with a widened quotation, and both end up in the main answer.
+- **Evidence:** a live answer of 2026-12-01, in which three statements appeared twice (reported by the owner; live answers are not saved), and 28 distinct pairs in the saved runs (`docs/evaluation/answers-v0-results.md`, section «Redundant claims»).
+- **Mitigation (2026-12-01):** `redundant_claims` (`src/answer_generation.py`) drops a claim that repeats another on the same provisions. The owner accepted its extra condition (2026-12-01): the dropped claim adds no number, negation or limiter, and at most 25% new content words.
+- **What remains:**
+  - **The rule removes only part of the repetitions:** 12 of the 28 pairs. Some of the others are repetitions it leaves (a08 C10.2, a25 C3.1, a10 C2); the rest say something else on the same words.
+  - The 25% was chosen after inspecting the saved pairs, not set in advance, and the share alone does not separate the two kinds: the negation and limiter condition is needed as well.
+  - Whether it drops the three pairs of the live answer has not been verified.
+- **Follow-up:** a prompt-level fix, in which generation does not restate a source statement as an inference. It would change the generation prompt, so it would need a new measured run. Not planned now.
 
 ## Risks and questions for later phases
 

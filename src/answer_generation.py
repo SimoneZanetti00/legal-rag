@@ -942,8 +942,9 @@ def decide_coverage(issue_ids: Sequence[str],
 
 REDUNDANT = "redundant_with"  # RejectedClaim reason, "redundant_with:C1"
 # A dropped claim may have at most this share of content words that the kept claim lacks. Chosen
-# on the saved runs (2026-12-01): true repetitions reach 0.24, and the first pair whose drop would
-# lose content is at 0.33.
+# after inspecting the saved pairs (2026-12-01), not set in advance. The pairs it drops reach 0.22.
+# The share alone is not enough: a drop that would lose content is at 0.24 (a02, 2026-11-26-
+# repair-v2, C1 into C2.2) and is stopped by the limiters below.
 REDUNDANT_MAX_NEW = 0.25
 # Negations and limiters (word stems): a claim that has one the other lacks is never dropped.
 _LIMITERS = frozenset({"non", "né", "nessu", "mai", "senza", "solo", "solta", "salvo", "trann",
