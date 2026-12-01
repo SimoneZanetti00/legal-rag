@@ -1,0 +1,68 @@
+{
+ "build_id": "build-f76ff6031f2fc82c4852f0a2bde27807",
+ "code": {
+  "changed_paths": [
+   " M src/answer_benchmark_run.py",
+   " M src/answer_generation.py",
+   " M tests/test_answer_generation.py",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a01.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a02.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a03.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a04.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a05.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a06.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a07.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a08.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a09.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a10.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a11.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a12.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a13.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a14.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a15.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a16.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a17.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a18.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a19.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a20.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a21.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a22.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a23.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a24.json",
+   "?? data/evaluation/answers-v0/runs/2026-12-01-direct-answer-rescored/a25.json",
+   "?? docs/PROJECT_OVERVIEW.md",
+   "?? docs/reviews/m1-review-record-2026-11-09.md",
+   "?? tests/test_redundant_claims.py"
+  ],
+  "commit": "fd8cfb5e4eb4122db004ce23aefd4b32d71432f9",
+  "fingerprint": "014d9fd03ef762d7db2896a8f1094d08f76f5059ad1c9e4b0694e17626de3d40",
+  "state": "dirty"
+ },
+ "invocations": [
+  {
+   "at": "2026-12-01T17:14:08+01:00",
+   "rescore_of": "2026-11-26-direct-answer"
+  }
+ ],
+ "kind": "answers-v0-run",
+ "mode": "research",
+ "model": "claude-sonnet-5-5",
+ "offline": true,
+ "prompt_versions": {
+  "answer_generation": "answer-generation-v6",
+  "claim_repair": "claim-repair-v2.1",
+  "claim_verification": "claim-verification-v3",
+  "query_analysis": "query-analysis-v4"
+ },
+ "provider": "anthropic",
+ "replay_of": null,
+ "rescore_of": "2026-11-26-direct-answer",
+ "run_id": "2026-12-01-direct-answer-rescored",
+ "schema": 1,
+ "settings": {
+  "context_token_budget": 12000,
+  "final_evidence_count": 12,
+  "max_generation_retries": 1,
+  "semantic_verification": true
+ }
+}

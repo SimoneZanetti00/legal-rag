@@ -52,10 +52,13 @@ from src import answer_benchmark as ab
 from src.answer_generation import PROMPT_VERSION as GENERATION_PROMPT_VERSION
 from src.answer_generation import (
     DIRECT_SHOWN,
+    REDUNDANT,
     REPORTED_UNANSWERED,
+    ComparableClaim,
     Mode,
     answer_question,
     decide_coverage,
+    redundant_claims,
 )
 from src.claim_repair import PROMPT_VERSION as REPAIR_PROMPT_VERSION
 from src.config import PROJECT_ROOT, ConfigError, Settings, load_settings
@@ -329,11 +332,13 @@ def run_record(run_id: str, *, mode: Mode, settings: Settings, build_id: str,
 
 def rescore_result(result: Mapping[str, Any]) -> dict[str, Any]:
     """`result` (AnswerResult.to_dict()) with its outcome and unanswered issues decided again by
-    the current outcome rule (answer_generation.decide_coverage), from its saved claims, their
-    ratings and the issues the model reported. Abstentions and everything else are unchanged."""
-    out = dict(result)
+    the current rules, from its saved claims, their ratings and the issues the model reported:
+    redundant claims are dropped (answer_generation.redundant_claims), then the outcome is decided
+    (decide_coverage). Abstentions and everything else are unchanged."""
     if result["outcome"] == "abstain":
-        return out
+        return dict(result)
+    result = _without_redundant(result)
+    out = dict(result)
     reported = [u for u in result["unanswered_issues"] if u["reason"] == REPORTED_UNANSWERED]
     check = ("ran" if result.get("verification") else
              "failed" if any(w.startswith("support_verification_unavailable")
@@ -346,6 +351,42 @@ def rescore_result(result: Mapping[str, Any]) -> dict[str, Any]:
         direct=direct["status"] if direct else None)
     out["outcome"] = "answer" if complete else "answer_limited"
     out["unanswered_issues"] = reported + [{"issue_id": i, "reason": r} for i, r in missing]
+    return out
+
+
+def _without_redundant(result: Mapping[str, Any]) -> dict[str, Any]:
+    """`result` with the redundant claims of its main answer dropped, as the pipeline does
+    (answer_generation._drop_redundant): listed under rejected_claims, with their issues and
+    direct-answer links moved to the claims that stay. Unchanged if there are none, or if the
+    saved result has no evidence items to compare by."""
+    items = {i["evidence_id"]: i for i in (result.get("evidence") or {}).get("items", ())}
+    main = [c for c in result["claims"] if c["verification"] in IN_ANSWER and c.get("quotes")]
+    moved = redundant_claims([ComparableClaim(c["claim_id"], c["kind"], c["text"], tuple(
+        (items[q["evidence_id"]]["provision_id"], items[q["evidence_id"]]["label"], q["text"])
+        for q in c["quotes"])) for c in main])
+    out = dict(result)
+    if not moved:
+        return out
+    by_id = {c["claim_id"]: c for c in result["claims"]}
+    out["claims"] = [
+        {**c, "issue_ids": list(dict.fromkeys(
+            [*c["issue_ids"], *(iid for cid, into in moved.items() if into == c["claim_id"]
+                                for iid in by_id[cid]["issue_ids"])]))}
+        for c in result["claims"] if c["claim_id"] not in moved]
+    out["rejected_claims"] = [*result["rejected_claims"], *(
+        {"issue_ids": by_id[cid]["issue_ids"], "kind": by_id[cid]["kind"],
+         "text": by_id[cid]["text"], "quotes": by_id[cid]["quotes"],
+         "reasons": [f"{REDUNDANT}:{moved[cid]}"]} for cid in by_id if cid in moved)]
+    out["warnings"] = [*result["warnings"], *(
+        f"redundant_claim_dropped: {cid} (kept {moved[cid]})" for cid in by_id if cid in moved)]
+    if result.get("direct_answer"):
+        out["direct_answer"] = {**result["direct_answer"], "claim_ids": list(dict.fromkeys(
+            moved.get(cid, cid) for cid in result["direct_answer"]["claim_ids"]))}
+    if result.get("summary"):
+        out["summary_claim_ids"] = list(dict.fromkeys(
+            moved.get(cid, cid) for cid in result["summary_claim_ids"]))
+        for cid, into in moved.items():
+            out["summary"] = out["summary"].replace(f"[{cid}]", f"[{into}]")
     return out
 
 

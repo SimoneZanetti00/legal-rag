@@ -22,6 +22,7 @@ build `build-f76ff6031f2fc82c4852f0a2bde27807`.*
 | `2026-11-26-repair-v2` | repair prompt v2: a quotation may be widened within the same provision (last section) | 12 items / 12,000 tokens | replayed from `2026-11-26-repair-v1-before` | generation and first support check replayed; repair calls and the support check of the rewrites live |
 | `2026-11-26-repair-v2-cap350` | widening cap raised to 350 characters (`claim-repair-v2.1`), after the results of `2026-11-26-repair-v2`; a07 and a24 only | 12 items / 12,000 tokens | replayed from `2026-11-26-repair-v1-before` | as `2026-11-26-repair-v2` |
 | `2026-11-26-direct-answer` | direct answers (M1): `query-analysis-v4`, `answer-generation-v6`, with `claim-repair-v2.1` (last section) | 12 items / 12,000 tokens | live | live |
+| `2026-12-01-direct-answer-rescored` | redundant claims dropped from the main answer (last section) | 12 items / 12,000 tokens | re-scored from `2026-11-26-direct-answer`'s saved results (`rescore`: no model call) | same |
 
 ## Stage metrics (22 questions, means over questions with core rows)
 
@@ -589,8 +590,9 @@ than M1: each analysis, answer and check is a new sample.**
 output tokens). The baseline is `2026-11-26-repair-v2`, with a07 and a24 from
 `2026-11-26-repair-v2-cap350`; this run uses `claim-repair-v2.1` on every question.
 
-**The replay in `demo/replay/` now shows this run** (dev questions a01–a12, exported offline on
-2026-11-26). a12 shows the explicit "No", and a06, now a complete answer, is captioned for the
+**The replay in `demo/replay/` showed this run until 2026-12-01** (dev questions a01–a12, exported
+offline on 2026-11-26); it now shows the same run re-scored, which differs in a04 and a08 only
+(last section). a12 shows the explicit "No", and a06, now a complete answer, is captioned for the
 statement it holds apart (portability). Compared with the previous replay, a01 is now
 `answer_limited` (the model reported it as only partly answered) and a06 is `answer`.
 
@@ -674,3 +676,69 @@ Protection Officer?" (a24 asks the same, with "DPO").
   conditions occur") restates the first and adds little.
 - **Compared with 2026-11-25:** the same correct claims. Then, there was no explicit "no"
   (TD-069), and the Art. 37(4) claim was held apart (TD-070).
+
+## Redundant claims: 2026-12-01
+
+**A deterministic rule, with no model call.** It came from a live answer of 2026-12-01 ("quale è la
+definizione di dato personale, cosa devo fare per essere tutelato…"), in which three statements
+appeared twice: on GDPR Arts. 77 and 79 and on Code Art. 142, once with the original quotation and
+once with one widened by the repair pass. Live answers are not saved, so the cause was established
+from the code and the saved runs.
+
+**Cause: generation writes the pair, and the repair pass makes it visible.**
+- The original of a repaired claim cannot stay in the main answer: it is replaced, or held apart
+  with its own rating.
+- Generation often writes a rule as a source statement and again as an inference on the same
+  words. The support check confirms the first and rates the second partially supported. The repair
+  pass then rewrites the second as a plain statement, since M2 often with a widened quotation, and
+  the support check confirms it. In a10 (`2026-11-26-repair-v2`), C1 and C5 come from generation and
+  C5 became the widened C5.1.
+- Less often, the repair pass splits one claim into two on the same quotation (a08,
+  `2026-11-26-direct-answer`, C6.1 and C6.2), but there the two statements differ.
+
+**The rule** (`redundant_claims` in `src/answer_generation.py`). A claim of the main answer is
+dropped when another claim of the main answer:
+- cites exactly the same provisions;
+- contains each of its quotations, after the usual normalisation;
+- says almost everything it says: the dropped claim has no number, negation or limiter ("solo",
+  "salvo", "only", …) of its own, and at most 25% of its content words are missing from the other.
+
+The claim that stays keeps its text and quotations, and takes the issues and the direct-answer
+links of the dropped one. The dropped one is listed with the removed statements, as
+`redundant_with:<claim>`. Claims on different provisions are never merged, and held-apart claims
+are not compared.
+
+**Why the third condition.** The owner's request compared quotations only. On the saved runs that
+would also drop statements that are not repetitions, since an inference often quotes the same words
+as a rule and says something else. Outcomes and citation recall do not show the loss:
+- a12 (`2026-11-17-research-t9`): «non di 96 ore», the answer to the question;
+- a08 (`2026-11-17-final`): processing without consent can be lawful;
+- a08 (`2026-11-26-direct-answer`): one of two lists on the same quotation, either racial origin,
+  religion and trade-union membership or genetic, biometric and health data;
+- a11 (four runs): the processor informs the controller without undue delay;
+- a16 (`2026-11-26-repair-v2`): the right to erasure, leaving only the controller's duty.
+
+**The 25% was chosen after looking at the saved pairs,** not set in advance: true repetitions reach
+24%, and the first pair whose drop would lose content is at 33%. Of 28 distinct pairs, the rule
+drops 12. It is cautious and leaves some repetitions, such as a08 C10.2 and a25 C3.1.
+
+**Re-scoring every saved run,** under the current rules without and with this one:
+
+| Run | Claims in answer (held apart unchanged) | Questions that changed |
+|---|---|---|
+| `2026-11-17-research-baseline` | 175 → 174 | a18 |
+| `2026-11-24-research-repair` and `-caveat` | 70 → 68 | a02, a10 |
+| `2026-11-26-repair-v1-before` | 132 → 129 | a02, a10, a15 |
+| `2026-11-26-repair-v2` | 144 → 140 | a02, a10, a12, a15 |
+| `2026-11-26-direct-answer` | 140 → 136 | a04, a08, a18 |
+| the other ten runs | unchanged | none |
+
+- **No outcome and no citation recall changes** in any run or question.
+- **Direct answers:** a08's basis no longer names C10.1, which repeated C1. Its status and value
+  are unchanged.
+- **Check:** the pipeline replayed offline on `2026-11-26-direct-answer` gives the re-scored
+  results exactly, on all 25 questions.
+- **Not verified on the live answer:** it was not saved, so whether the rule drops its three pairs
+  has to be seen on the live demo.
+
+The replay in `demo/replay/` shows `2026-12-01-direct-answer-rescored`.

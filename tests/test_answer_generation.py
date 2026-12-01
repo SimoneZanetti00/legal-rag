@@ -778,7 +778,7 @@ def test_the_model_reads_the_reading_form_and_quotes_are_checked_against_the_sto
     evidence = evidence_set(item("E1", "6", ART6_1, instrument="eu-reg-2016-679"))
     old_style = claim("Il trattamento è lecito se necessario a misure precontrattuali.",
                       ("E1", QUOTES_6_1_B[0][1]))  # copied from the stored text, as before
-    new_style = claim("Il trattamento è lecito se necessario a misure precontrattuali.",
+    new_style = claim("Le misure sono adottate su richiesta dell'interessato.",
                       ("E1", QUOTES_6_1_B[1][1]))  # copied from the reading form
     result, llm = generate(reply(old_style, new_style, outcome="answer"),
                            analysis_=analysis("Quando il trattamento è lecito?"),

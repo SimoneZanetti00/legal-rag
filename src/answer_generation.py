@@ -50,6 +50,10 @@ model's own reasons are discarded. Its limitations, and a clarifying question fr
 analysis, are kept only as model notes (MODEL_NOTES_LABEL), after the same reference check
 against the supplied items.
 
+Redundant claims. When a claim of the main answer repeats another on the same provisions (its
+quotations lie inside the other's and it says almost nothing more), it is dropped and its issues
+and direct-answer links move to the claim that stays (redundant_claims()).
+
 Direct answers (TECHNICAL_DEBT.md TD-069). When the query analysis classifies the question as
 yes_no or premise (DIRECT_ANSWER_TYPES), the model is asked for a direct answer too: yes, no,
 partly or cannot_establish, one sentence, and the claims it rests on. It is an interpretation of
@@ -312,7 +316,8 @@ class AnswerClaim:
 
 @dataclass(frozen=True)
 class RejectedClaim:
-    """A claim removed by validation. Kept for review; never shown as part of the answer."""
+    """A claim removed by validation, or as redundant with one that stays (REDUNDANT). Kept for
+    review; never shown as part of the answer."""
 
     issue_ids: tuple[str, ...]
     kind: str
@@ -850,8 +855,12 @@ def _decide(question: str, analysis: QueryAnalysis, evidence: EvidenceSet,
                         verification=verification, **common)
 
     check = "off" if verifier is None else "ran" if verification is not None else "failed"
-    direct = _direct_answer(data.get("direct_answer"), analysis, positions, claims, evidence,
-                            check, warnings)
+    before = claims
+    claims, redundant, moved = _drop_redundant(before, evidence, warnings)
+    rejected = [*rejected, *redundant]
+    direct = _direct_answer(data.get("direct_answer"), analysis, positions, before, evidence,
+                            check, warnings, moved)
+    positions = {n: moved.get(claim_id, claim_id) for n, claim_id in positions.items()}
     complete, missing = decide_coverage(
         [issue.id for issue in analysis.issues],
         [(claim.issue_ids, claim.verification.value) for claim in claims],
@@ -925,11 +934,143 @@ def decide_coverage(issue_ids: Sequence[str],
     return complete, missing
 
 
+# --- Redundant claims of the main answer --------------------------------------------------------
+# Generation often writes a rule as a source statement and again as an inference. The repair pass
+# can turn the second into a restatement of the first (with a widened quotation, since
+# claim-repair-v2), and both are then SUPPORTED. The rule below removes the repetition. It is
+# deterministic, adds no evidence and changes no text or quotation of the claim that stays.
+
+REDUNDANT = "redundant_with"  # RejectedClaim reason, "redundant_with:C1"
+# A dropped claim may have at most this share of content words that the kept claim lacks. Chosen
+# on the saved runs (2026-12-01): true repetitions reach 0.24, and the first pair whose drop would
+# lose content is at 0.33.
+REDUNDANT_MAX_NEW = 0.25
+# Negations and limiters (word stems): a claim that has one the other lacks is never dropped.
+_LIMITERS = frozenset({"non", "né", "nessu", "mai", "senza", "solo", "solta", "salvo", "trann",
+                       "no", "not", "nor", "never", "witho", "only", "unles", "excep"})
+
+
+@dataclass(frozen=True)
+class ComparableClaim:
+    """A claim of the main answer as plain data, for redundant_claims()."""
+
+    claim_id: str
+    kind: str
+    text: str
+    quotes: tuple[tuple[str, str, str], ...]  # (provision ID, article label, quotation)
+
+    @property
+    def provisions(self) -> frozenset[str]:
+        return frozenset(provision for provision, _, _ in self.quotes)
+
+    @property
+    def labels(self) -> frozenset[str]:
+        return frozenset(label for _, label, _ in self.quotes)
+
+
+def redundant_claims(claims: Sequence[ComparableClaim]) -> dict[str, str]:
+    """{claim to drop: claim that stays}, for the claims of the main answer, in order (plain data:
+    also used to re-score saved results).
+
+    A claim is redundant with another when all of these hold:
+    - both cite exactly the same provisions;
+    - each of its quotations occurs, after the usual normalisation (quote_problem), in a quotation
+      of the same provision of the other;
+    - it says almost nothing that the other does not (_adds_nothing). Quotations alone cannot
+      tell: an inference often quotes the same words as a rule and states something else.
+    When two claims are redundant with each other, a source statement stays over an inference,
+    then the one that says more, then the first. A claim is dropped only into one that stays.
+    """
+    def into(a: ComparableClaim, b: ComparableClaim) -> bool:
+        return (a.provisions == b.provisions and bool(a.quotes)
+                and all(any(p == q and quote_problem(text, wider) is None
+                            for q, _, wider in b.quotes) for p, _, text in a.quotes)
+                and _adds_nothing(a, b))
+
+    order = {claim.claim_id: n for n, claim in enumerate(claims)}
+
+    def rank(a: ComparableClaim, b: ComparableClaim) -> tuple[bool, float, int]:
+        """Lower: `a` is the one that stays, of two claims redundant with each other."""
+        return (a.kind != "source_statement", _new_words(b, a)[0], order[a.claim_id])
+
+    absorbed = {
+        a.claim_id: [b for b in claims if b is not a and into(a, b)
+                     and not (into(b, a) and rank(a, b) < rank(b, a))]
+        for a in claims}
+    return {cid: next(b.claim_id for b in wider if not absorbed[b.claim_id])
+            for cid, wider in absorbed.items()
+            if any(not absorbed[b.claim_id] for b in wider)}
+
+
+def _adds_nothing(dropped: ComparableClaim, kept: ComparableClaim) -> bool:
+    """Whether `dropped` says almost nothing that `kept` does not: no number, negation or limiter
+    of its own, and at most REDUNDANT_MAX_NEW of its content words. References to the provision
+    both cite are not counted."""
+    share, new = _new_words(dropped, kept)
+    return share <= REDUNDANT_MAX_NEW and not any(
+        word.isdigit() or _stem(word) in _LIMITERS for word in new)
+
+
+def _new_words(a: ComparableClaim, b: ComparableClaim) -> tuple[float, list[str]]:
+    """The content words of `a` with no word of the same stem in `b`: (their share, the words)."""
+    known = {_stem(word) for word in _said(b)}
+    words = [word for word in _said(a)
+             if len(word) > 3 or word.isdigit() or _stem(word) in _LIMITERS]
+    new = [word for word in words if _stem(word) not in known]
+    return (len(new) / len(words) if words else 0.0), new
+
+
+def _stem(word: str) -> str:
+    return word if word.isdigit() else word[:5]
+
+
+def _said(claim: ComparableClaim) -> list[str]:
+    """The words of a claim, without the act's number and the references to its own articles."""
+    text = claim.text.lower().replace("’", "'")
+    for number in {n for numbers in INSTRUMENT_NUMBERS.values() for n in numbers}:
+        text = text.replace(number, " ")
+    for label in claim.labels:
+        text = re.sub(rf"\bart(?:t|icol[oi]|icles?)?\.?\s*{re.escape(label)}\b"
+                      r"(?:\s*,?\s*(?:par(?:agraf[oi]|agraphs?)?|comm[ai])\.?\s*\d+|\s*\(\w+\))*",
+                      " ", text)
+    return re.findall(r"[^\W_]+", text)
+
+
+def _drop_redundant(claims: Sequence[AnswerClaim], evidence: EvidenceSet, warnings: list[str],
+                    ) -> tuple[list[AnswerClaim], list[RejectedClaim], dict[str, str]]:
+    """`claims` without the redundant ones of the main answer (redundant_claims). Returns (the
+    claims that stay, the dropped ones for review, {dropped ID: kept ID}). A kept claim takes the
+    issues of the ones dropped into it; nothing else of it changes. Held-apart claims are not
+    compared."""
+    items = {item.evidence_id: item for item in evidence.items}
+    moved = redundant_claims([
+        ComparableClaim(c.claim_id, c.kind, c.text, tuple(
+            (items[q.evidence_id].provision_id, items[q.evidence_id].label, q.text)
+            for q in c.quotes))
+        for c in claims if in_answer(c)])
+    kept, dropped = [], []
+    for claim in claims:
+        if claim.claim_id in moved:
+            into = moved[claim.claim_id]
+            warnings.append(f"redundant_claim_dropped: {claim.claim_id} (kept {into})")
+            dropped.append(RejectedClaim(claim.issue_ids, claim.kind, claim.text, claim.quotes,
+                                         (f"{REDUNDANT}:{into}",)))
+            continue
+        issues = [iid for other in (claim, *(c for c in claims
+                                             if moved.get(c.claim_id) == claim.claim_id))
+                  for iid in other.issue_ids]
+        kept.append(dataclasses.replace(claim, issue_ids=tuple(dict.fromkeys(issues))))
+    return kept, dropped, moved
+
+
 def _direct_answer(raw: Mapping[str, Any] | None, analysis: QueryAnalysis,
                    positions: Mapping[int, str], claims: Sequence[AnswerClaim],
                    evidence: EvidenceSet, check: str, warnings: list[str],
-                   ) -> DirectAnswer | None:
+                   moved: Mapping[str, str] | None = None) -> DirectAnswer | None:
     """The direct answer, for a question of a DIRECT_ANSWER_TYPES type; None for any other.
+
+    `claims` are the claims before redundant ones are dropped, and `moved` says into which claim
+    each of those was dropped (_drop_redundant): a link to a dropped claim moves to that claim.
 
     Its links are the model's claim positions, mapped to the claims that passed validation and
     then to what the repair pass made of each: its confirmed rewrites (C3, or C3.1, C3.2) and, if
@@ -955,7 +1096,8 @@ def _direct_answer(raw: Mapping[str, Any] | None, analysis: QueryAnalysis,
                  and (c.claim_id == claim_id or c.claim_id.startswith(f"{claim_id}."))]
         if not parts:
             warnings.append(f"direct_answer_link_dropped: [{n}] is not a claim of the answer")
-        linked += [part for part in parts if part not in linked]
+        parts = [(moved or {}).get(part, part) for part in parts]
+        linked += [part for part in dict.fromkeys(parts) if part not in linked]
     by_id = {claim.claim_id: claim for claim in claims}
 
     def rests_on(claim: AnswerClaim) -> bool:

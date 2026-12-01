@@ -114,6 +114,7 @@ the phase reports and are not asserted by the test suite.
 | TD-070 | Quotations that cut off a condition make the support check reject correct claims | Answer quality | Observed | Medium | Open |
 | TD-071 | A refused widening drops the rewrite, with no fallback to a narrower one | Answer quality | Observed | Low | Open |
 | TD-072 | A direct answer is withheld if any one of its basis claims fails | Answer quality | Observed | Medium | Open |
+| TD-073 | Code Art. 140-bis is cited without its rule that the remedies are alternative | Answer quality | Observed | Medium | Open |
 
 ## Ingestion and chunking (Phase 2)
 
@@ -639,6 +640,14 @@ the phase reports and are not asserted by the test suite.
 - **Behaviour:** `_direct_answer` (`src/answer_generation.py`) shows a direct answer only if every claim it rests on is SUPPORTED and in the main answer. The model links every claim it considers relevant, not only the ones the answer needs.
 - **Impact:** a correct direct answer is withheld, and the question is scored as a partial answer. The failure is safe: nothing unsupported is shown.
 - **Follow-up:** let the model designate a minimal sufficient basis: the claims that alone establish the direct answer, apart from the ones that only add context. The direct answer would then be withheld only if a claim of that basis fails. Whether the basis is sufficient would still not be checked mechanically.
+
+### TD-073 · Code Art. 140-bis is cited without its rule that the remedies are alternative
+- **Kind:** Observed · **Priority:** Medium · **Status:** Open
+- **Evidence:** a live answer of 2026-12-01 on `legal-rag-live.onrender.com` ("quale è la definizione di dato personale, cosa devo fare per essere tutelato…"), as reported by the owner; live answers are not saved.
+  - The answer cites Privacy Code Art. 140-bis only for "reclamo o ricorso": the data subject may lodge a complaint with the Garante or bring the matter before a court (paragraph 1).
+  - It leaves out the rest of the same article («Forme alternative di tutela»). Under paragraph 2, a complaint cannot be lodged if the court has already been seised for the same matter between the same parties. Under paragraph 3, lodging the complaint bars a further court action between the same parties on the same matter, save for Art. 10(4) of d.lgs. 150/2011.
+- **Impact:** for a person asking what to do to be protected, this is the decisive point: choosing one remedy can close the other. Every statement in the answer is correct, and the checks see nothing wrong, because none of them looks for a rule of a cited article that the answer leaves out.
+- **Follow-up:** not fixed now (owner's decision, 2026-12-01). Whether paragraphs 2 and 3 reached the model as evidence has not been investigated. Consider a benchmark question whose core rows are Art. 140-bis(2) and (3).
 
 ## Risks and questions for later phases
 

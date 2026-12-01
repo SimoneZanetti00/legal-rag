@@ -112,7 +112,7 @@ src/
   web_demo.py    # the local web page and its JSON API
   web_replay.py  # the static replay of a saved run
   web_static/    # the page: index.html, app.css, app.js
-demo/replay/     # the replay of the dev questions of run 2026-11-26-direct-answer (a static site)
+demo/replay/     # the replay of the dev questions of run 2026-12-01-direct-answer-rescored (a static site)
 tools/
   reference_inventory/ # build and cross-check the reference inventories (see data/reference/README.md)
 tests/           # pytest suite; builds synthetic TXT/PDF fixtures on the fly
@@ -1098,7 +1098,10 @@ or invalid arguments. Errors say which command to run.
    within the same provision (an exact passage containing the original, at most
    350 added characters). Rewrites are validated again and support-checked once
    more; only confirmed ones enter the answer.
-7. **Outcome**: `answer` only if every issue has a supported claim, the model
+7. **Redundant claims** (deterministic): a claim of the main answer that repeats
+   another on the same provisions is dropped; its issues and direct-answer links
+   move to the claim that stays.
+8. **Outcome**: `answer` only if every issue has a supported claim, the model
    reported none as only partly answered and, for a yes/no or premise question,
    the direct answer is shown (every claim it rests on supported). Otherwise
    `answer_limited`.
